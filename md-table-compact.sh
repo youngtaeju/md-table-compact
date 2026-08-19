@@ -3,7 +3,7 @@
 # 지정한 디렉터리(기본: 현재 디렉터리)와 하위 모든 .md 파일의 표 셀 padding 공백을 압축 스타일로 정리한다.
 # 사용법: ./md-table-compact.sh [경로]
 # 예시:   ./md-table-compact.sh ./docs
-# 주의: 코드블록(```/~~~) 안의 표는 건드리지 않음. 셀 안의 이스케이프된 \| 는 지원하지 않음.
+# 주의: 코드블록(```/~~~) 안의 표는 건드리지 않음.
 
 set -euo pipefail
 
@@ -23,11 +23,38 @@ function is_table_row(line,    t) {
     return (length(t) >= 2 && substr(t, 1, 1) == "|" && substr(t, length(t), 1) == "|")
 }
 
+function safe_split(s, arr,    i, n, len, c, cell, count) {
+    len = length(s)
+    cell = ""
+    count = 0
+    i = 1
+    while (i <= len) {
+        c = substr(s, i, 1)
+        if (c == "\\" && i < len && substr(s, i + 1, 1) == "|") {
+            cell = cell "\\|"
+            i += 2
+            continue
+        }
+        if (c == "|") {
+            count++
+            arr[count] = cell
+            cell = ""
+            i++
+            continue
+        }
+        cell = cell c
+        i++
+    }
+    count++
+    arr[count] = cell
+    return count
+}
+
 function is_table_separator(line,    t, inner, parts, n, i, cell) {
     if (!is_table_row(line)) return 0
     t = trim(line)
     inner = substr(t, 2, length(t) - 2)
-    n = split(inner, parts, "|")
+    n = safe_split(inner, parts)
     for (i = 1; i <= n; i++) {
         cell = trim(parts[i])
         if (cell == "") return 0
@@ -48,7 +75,7 @@ function format_separator_cell(cell,    left, right) {
 function format_table_row(line, is_sep,    t, inner, parts, n, i, cell, out) {
     t = trim(line)
     inner = substr(t, 2, length(t) - 2)
-    n = split(inner, parts, "|")
+    n = safe_split(inner, parts)
     out = ""
     for (i = 1; i <= n; i++) {
         cell = trim(parts[i])

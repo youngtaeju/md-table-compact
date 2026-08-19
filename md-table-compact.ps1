@@ -2,7 +2,7 @@
 # 지정한 디렉터리(기본: 현재 디렉터리)와 하위 모든 .md 파일의 표 셀 padding 공백을 압축 스타일로 정리한다.
 # 사용법: pwsh ./md-table-compact.ps1 [경로]
 # 예시:   pwsh ./md-table-compact.ps1 ./docs
-# 주의: 코드블록(```/~~~) 안의 표는 건드리지 않음. 셀 안의 이스케이프된 \| 는 지원하지 않음.
+# 주의: 코드블록(```/~~~) 안의 표는 건드리지 않음.
 
 param(
     [string]$Path = "."
@@ -21,12 +21,40 @@ function Test-TableRow {
     return ($t.Length -ge 2) -and $t.StartsWith('|') -and $t.EndsWith('|')
 }
 
+function Split-TableCells {
+    param([string]$s)
+    $cells = New-Object System.Collections.Generic.List[string]
+    $cell = ''
+    $i = 0
+    $n = $s.Length
+    while ($i -lt $n) {
+        $c = $s[$i]
+        if ($c -eq '\' -and ($i + 1) -lt $n -and $s[$i + 1] -eq '|') {
+            $cell += '\|'
+            $i += 2
+            continue
+        }
+        if ($c -eq '|') {
+            $cells.Add($cell)
+            $cell = ''
+            $i++
+            continue
+        }
+        $cell += $c
+        $i++
+    }
+    $cells.Add($cell)
+    return $cells
+}
+
 function Test-TableSeparator {
     param([string]$line)
     if (-not (Test-TableRow $line)) { return $false }
-    $parts = $line.Trim() -split '\|'
-    for ($i = 1; $i -lt $parts.Count - 1; $i++) {
-        $cell = $parts[$i].Trim()
+    $t = $line.Trim()
+    $inner = $t.Substring(1, $t.Length - 2)
+    $cells = Split-TableCells $inner
+    foreach ($rawCell in $cells) {
+        $cell = $rawCell.Trim()
         if ($cell -eq '' -or $cell -notmatch '^:?-+:?$') { return $false }
     }
     return $true
@@ -44,10 +72,12 @@ function Format-SeparatorCell {
 
 function Format-TableRow {
     param([string]$line, [bool]$isSeparator)
-    $parts = $line.Trim() -split '\|'
+    $t = $line.Trim()
+    $inner = $t.Substring(1, $t.Length - 2)
+    $rawCells = Split-TableCells $inner
     $cells = @()
-    for ($i = 1; $i -lt $parts.Count - 1; $i++) {
-        $cell = $parts[$i].Trim()
+    foreach ($rawCell in $rawCells) {
+        $cell = $rawCell.Trim()
         if ($isSeparator) { $cell = Format-SeparatorCell $cell }
         $cells += $cell
     }
